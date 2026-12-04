@@ -232,10 +232,10 @@ app.get("/api/surahs/:number/audio", async (req, res, next) => {
   try {
     const arabic = await quranFetch(`/surah/${number}/quran-uthmani`);
     let audioUrls;
-    if (reciter.provider === "quran-project") {
+    if (reciter.provider === "quran-project" || reciter.provider === "everyayah") {
       audioUrls = arabic.ayahs.map((ayah) => ({
         ayahNumber: ayah.numberInSurah,
-        url: quranProjectAudioUrl(reciter, number, ayah.numberInSurah)
+        url: reciter.provider === "quran-project" ? quranProjectAudioUrl(reciter, number, ayah.numberInSurah) : everyAyahAudioUrl(reciter, number, ayah.numberInSurah)
       }));
     } else {
       const data = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter.edition)}`);
@@ -263,7 +263,7 @@ app.get("/api/ayah/:number/audio", async (req, res, next) => {
   try {
     if (reciter.provider === "quran-project") {
       const ayah = await quranFetch(`/ayah/${number}/quran-uthmani`);
-      const audioUrl = quranProjectAudioUrl(reciter, ayah.surah.number, ayah.numberInSurah);
+      const audioUrl = reciter.provider === "quran-project" ? quranProjectAudioUrl(reciter, ayah.surah.number, ayah.numberInSurah) : everyAyahAudioUrl(reciter, ayah.surah.number, ayah.numberInSurah);
       return res.redirect(302, audioUrl);
     }
     const data = await quranFetch(`/ayah/${number}/${encodeURIComponent(reciter.edition)}`);
