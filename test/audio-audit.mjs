@@ -21,6 +21,29 @@ for (const term of ["abdulbasit", "sudais", "shuraim", "ajamy", "muhammadayoub"]
   console.log(`  ${term}: ${matches.map((item) => item.identifier).join(", ") || "no match"}`);
 }
 
+
+const candidateFolders = {
+  "Abdul_Basit_Murattal_64kbps": "Abdul Basit Murattal",
+  "Abdul_Basit_Mujawwad_128kbps": "Abdul Basit Mujawwad",
+  "Abdurrahmaan_As-Sudais_192kbps": "Al-Sudais",
+  "Saood_ash-Shuraym_128kbps": "Al-Shuraim",
+  "Muhammad_Ayyoub_128kbps": "Muhammad Ayyub"
+};
+console.log("\\nProbing EveryAyah candidate folders:");
+for (const [folder, label] of Object.entries(candidateFolders)) {
+  const candidate = `https://everyayah.com/data/${folder}/001001.mp3`;
+  try {
+    const response = await fetch(candidate, { headers: { Range: "bytes=0-2047" }, signal: timeout(20000) });
+    const reader = response.body?.getReader();
+    const { value, done } = reader ? await reader.read() : { value: null, done: true };
+    await reader?.cancel().catch(() => {});
+    const type = response.headers.get("content-type") || "unknown";
+    console.log(`  ${label}: HTTP ${response.status}, ${value?.byteLength ?? 0} bytes, ${type}`);
+  } catch (error) {
+    console.log(`  ${label}: ERROR ${error?.message || error}`);
+  }
+}
+
 const results = [];
 for (const reciter of reciters) {
   let url = "";
