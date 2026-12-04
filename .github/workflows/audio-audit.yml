@@ -1,0 +1,35 @@
+name: Quran audio source audit
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Start API
+        run: npm start > /tmp/quran-api.log 2>&1 &
+      - name: Wait for API
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://localhost:3000/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/quran-api.log
+          exit 1
+      - name: Test every reciter audio stream
+        run: node test/audio-audit.mjs
