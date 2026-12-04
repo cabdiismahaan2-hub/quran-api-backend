@@ -20,22 +20,27 @@ const RECITERS = [
   { edition: "ar.nasser", name: "Nasser Al-Qatami", provider: "quran-project", sourceId: 3, style: "Murattal" },
   { edition: "ar.shatri", name: "Abu Bakr Al-Shatri", provider: "quran-project", sourceId: 2, style: "Murattal" },
   { edition: "ar.hani", name: "Hani Ar-Rifai", provider: "quran-project", sourceId: 5, style: "Murattal" },
-  { edition: "ar.abdulbasit", name: "Abdul Basit Abdus Samad", provider: "alquran-cloud", style: "Murattal" },
-  { edition: "ar.abdulbasitmujawwad", name: "Abdul Basit Abdus Samad", provider: "alquran-cloud", style: "Mujawwad" },
+  { edition: "ar.abdulbasit", name: "Abdul Basit Abdus Samad", provider: "everyayah", folder: "Abdul_Basit_Murattal_64kbps", style: "Murattal" },
+  { edition: "ar.abdulbasitmujawwad", name: "Abdul Basit Abdus Samad", provider: "everyayah", folder: "Abdul_Basit_Mujawwad_128kbps", style: "Mujawwad" },
   { edition: "ar.husary", name: "Mahmoud Khalil Al-Husary", provider: "alquran-cloud", style: "Murattal" },
   { edition: "ar.minshawi", name: "Mohamed Siddiq Al-Minshawi", provider: "alquran-cloud", style: "Murattal" },
   { edition: "ar.minshawimujawwad", name: "Mohamed Siddiq Al-Minshawi", provider: "alquran-cloud", style: "Mujawwad" },
-  { edition: "ar.sudais", name: "Abdul Rahman Al-Sudais", provider: "alquran-cloud", style: "Murattal" },
-  { edition: "ar.shuraim", name: "Saud Al-Shuraim", provider: "alquran-cloud", style: "Murattal" },
-  { edition: "ar.ajamy", name: "Ahmed Al-Ajmy", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.sudais", name: "Abdul Rahman Al-Sudais", provider: "everyayah", folder: "Abdurrahmaan_As-Sudais_192kbps", style: "Murattal" },
+  { edition: "ar.shuraim", name: "Saud Al-Shuraim", provider: "everyayah", folder: "Saood_ash-Shuraym_128kbps", style: "Murattal" },
+  { edition: "ar.ajamy", name: "Ahmed Al-Ajmy", provider: "everyayah", folder: "Ahmed_ibn_Ali_al-Ajamy_128kbps", style: "Murattal" },
   { edition: "ar.hudhaify", name: "Ali Al-Hudhaify", provider: "alquran-cloud", style: "Murattal" },
-  { edition: "ar.muhammadayoub", name: "Muhammad Ayyub", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.muhammadayoub", name: "Muhammad Ayyub", provider: "everyayah", folder: "Muhammad_Ayyoub_128kbps", style: "Murattal" },
   { edition: "ar.muhammadjibreel", name: "Muhammad Jibreel", provider: "alquran-cloud", style: "Murattal" }
 ];
 const RECITER_BY_EDITION = new Map(RECITERS.map((reciter) => [reciter.edition, reciter]));
 const QURAN_PROJECT_AUDIO_BASE = "https://the-quran-project.github.io/Quran-Audio/Data";
 function quranProjectAudioUrl(reciter, surahNumber, ayahNumber) {
   return `${QURAN_PROJECT_AUDIO_BASE}/${reciter.sourceId}/${surahNumber}_${ayahNumber}.mp3`;
+}
+function everyAyahAudioUrl(reciter, surahNumber, ayahNumber) {
+  const surah = String(surahNumber).padStart(3, "0");
+  const ayah = String(ayahNumber).padStart(3, "0");
+  return `https://everyayah.com/data/${reciter.folder}/${surah}${ayah}.mp3`;
 }
 
 // Quran text and audio metadata are public; native Android/iOS clients may not send an Origin.
@@ -182,10 +187,10 @@ app.get("/api/surahs/:number/verses", async (req, res, next) => {
   try {
     const arabic = await quranFetch(`/surah/${number}/quran-uthmani`);
     let audioByNumber;
-    if (reciter.provider === "quran-project") {
+    if (reciter.provider === "quran-project" || reciter.provider === "everyayah") {
       audioByNumber = new Map(arabic.ayahs.map((ayah) => [
         ayah.numberInSurah,
-        quranProjectAudioUrl(reciter, number, ayah.numberInSurah)
+        (reciter.provider === "quran-project" ? quranProjectAudioUrl(reciter, number, ayah.numberInSurah) : everyAyahAudioUrl(reciter, number, ayah.numberInSurah))
       ]));
     } else {
       const audio = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter.edition)}`);
