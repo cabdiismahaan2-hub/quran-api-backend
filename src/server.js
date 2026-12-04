@@ -12,14 +12,31 @@ const CACHE_STALE_MS = Number(process.env.CACHE_STALE_MS || 24 * 60 * 60 * 1000)
 const CACHE_MAX_ENTRIES = Number(process.env.CACHE_MAX_ENTRIES || 300);
 const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 12_000);
 
-const ALLOWED_RECITERS = new Set([
-  "ar.alafasy",
-  "ar.abdulsamad",
-  "ar.husary",
-  "ar.minshawi",
-  "ar.muhammadayyoub",
-  "ar.muhammadjibreel"
-]);
+// Curated reciters. AlQuran Cloud editions use their official edition IDs.
+// The-Quran-Project audio catalog supplies the additional reciters by numeric source ID.
+const RECITERS = [
+  { edition: "ar.alafasy", name: "Mishary Rashid Alafasy", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.yasser", name: "Yasir Al-Dosari", provider: "quran-project", sourceId: 4, style: "Murattal" },
+  { edition: "ar.nasser", name: "Nasser Al-Qatami", provider: "quran-project", sourceId: 3, style: "Murattal" },
+  { edition: "ar.shatri", name: "Abu Bakr Al-Shatri", provider: "quran-project", sourceId: 2, style: "Murattal" },
+  { edition: "ar.hani", name: "Hani Ar-Rifai", provider: "quran-project", sourceId: 5, style: "Murattal" },
+  { edition: "ar.abdulbasit", name: "Abdul Basit Abdus Samad", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.abdulbasitmujawwad", name: "Abdul Basit Abdus Samad", provider: "alquran-cloud", style: "Mujawwad" },
+  { edition: "ar.husary", name: "Mahmoud Khalil Al-Husary", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.minshawi", name: "Mohamed Siddiq Al-Minshawi", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.minshawimujawwad", name: "Mohamed Siddiq Al-Minshawi", provider: "alquran-cloud", style: "Mujawwad" },
+  { edition: "ar.sudais", name: "Abdul Rahman Al-Sudais", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.shuraim", name: "Saud Al-Shuraim", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.ajamy", name: "Ahmed Al-Ajmy", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.hudhaify", name: "Ali Al-Hudhaify", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.muhammadayoub", name: "Muhammad Ayyub", provider: "alquran-cloud", style: "Murattal" },
+  { edition: "ar.muhammadjibreel", name: "Muhammad Jibreel", provider: "alquran-cloud", style: "Murattal" }
+];
+const RECITER_BY_EDITION = new Map(RECITERS.map((reciter) => [reciter.edition, reciter]));
+const QURAN_PROJECT_AUDIO_BASE = "https://the-quran-project.github.io/Quran-Audio/Data";
+function quranProjectAudioUrl(reciter, surahNumber, ayahNumber) {
+  return `${QURAN_PROJECT_AUDIO_BASE}/${reciter.sourceId}/${surahNumber}_${ayahNumber}.mp3`;
+}
 
 // Quran text and audio metadata are public; native Android/iOS clients may not send an Origin.
 const configuredOrigins = (process.env.CORS_ORIGINS || "*")
@@ -131,8 +148,7 @@ function parseSurahNumber(value) {
 }
 
 function getReciter(value) {
-  const edition = String(value || DEFAULT_RECITER);
-  return ALLOWED_RECITERS.has(edition) ? edition : null;
+  return RECITER_BY_EDITION.get(String(value || DEFAULT_RECITER)) || null;
 }
 
 app.get("/health", (_req, res) => {
@@ -164,11 +180,17 @@ app.get("/api/surahs/:number/verses", async (req, res, next) => {
   const reciter = getReciter(req.query.reciter);
   if (!reciter) return res.status(400).json({ error: "Unsupported reciter edition" });
   try {
-    const [arabic, audio] = await Promise.all([
-      quranFetch(`/surah/${number}/quran-uthmani`),
-      quranFetch(`/surah/${number}/${encodeURIComponent(reciter)}`)
-    ]);
-    const audioByNumber = new Map(audio.ayahs.map((ayah) => [ayah.numberInSurah, ayah.audio]));
+    const arabic = await quranFetch(`/surah/${number}/quran-uthmani`);
+    let audioByNumber;
+    if (reciter.provider === "quran-project") {
+      audioByNumber = new Map(arabic.ayahs.map((ayah) => [
+        ayah.numberInSurah,
+        quranProjectAudioUrl(reciter, number, ayah.numberInSurah)
+      ]));
+    } else {
+      const audio = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter.edition)}`);
+      audioByNumber = new Map(audio.ayahs.map((ayah) => [ayah.numberInSurah, ayah.audio]));
+    }
     const verses = arabic.ayahs.map((ayah) => ({
       number: ayah.numberInSurah,
       globalNumber: ayah.number,
@@ -180,24 +202,20 @@ app.get("/api/surahs/:number/verses", async (req, res, next) => {
     res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=3600");
     res.json({
       surah: { number: arabic.number, name: arabic.name, englishName: arabic.englishName, numberOfAyahs: arabic.numberOfAyahs },
-      reciter,
+      reciter: reciter.edition,
       verses
     });
   } catch (error) { next(error); }
 });
 
 app.get("/api/reciters", (_req, res) => {
-  res.set("Cache-Control", "public, max-age=3600");
+  res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=1800");
   res.json({
     default: DEFAULT_RECITER,
-    reciters: [
-      { edition: "ar.alafasy", name: "Mishary Rashid Alafasy" },
-      { edition: "ar.abdulsamad", name: "Abdul Basit Abdus Samad" },
-      { edition: "ar.husary", name: "Mahmoud Khalil Al-Husary" },
-      { edition: "ar.minshawi", name: "Mohamed Siddiq Al-Minshawi" },
-      { edition: "ar.muhammadayyoub", name: "Muhammad Ayyub" },
-      { edition: "ar.muhammadjibreel", name: "Muhammad Jibreel" }
-    ]
+    count: RECITERS.length,
+    reciters: RECITERS.map(({ edition, name, style, provider }) => ({
+      edition, name, style, provider, imageUrl: null
+    }))
   });
 });
 
@@ -207,15 +225,25 @@ app.get("/api/surahs/:number/audio", async (req, res, next) => {
   const reciter = getReciter(req.query.reciter);
   if (!reciter) return res.status(400).json({ error: "Unsupported reciter edition" });
   try {
-    const data = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter)}`);
+    const arabic = await quranFetch(`/surah/${number}/quran-uthmani`);
+    let audioUrls;
+    if (reciter.provider === "quran-project") {
+      audioUrls = arabic.ayahs.map((ayah) => ({
+        ayahNumber: ayah.numberInSurah,
+        url: quranProjectAudioUrl(reciter, number, ayah.numberInSurah)
+      }));
+    } else {
+      const data = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter.edition)}`);
+      audioUrls = data.ayahs.map((ayah) => ({
+        ayahNumber: ayah.numberInSurah,
+        url: ayah.audio
+      }));
+    }
     res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=3600");
     res.json({
       surahNumber: number,
-      reciter,
-      audioUrls: data.ayahs.map((ayah) => ({
-        ayahNumber: ayah.numberInSurah,
-        url: ayah.audio
-      }))
+      reciter: reciter.edition,
+      audioUrls
     });
   } catch (error) { next(error); }
 });
@@ -228,7 +256,12 @@ app.get("/api/ayah/:number/audio", async (req, res, next) => {
   const reciter = getReciter(req.query.reciter);
   if (!reciter) return res.status(400).json({ error: "Unsupported reciter edition" });
   try {
-    const data = await quranFetch(`/ayah/${number}/${encodeURIComponent(reciter)}`);
+    if (reciter.provider === "quran-project") {
+      const ayah = await quranFetch(`/ayah/${number}/quran-uthmani`);
+      const audioUrl = quranProjectAudioUrl(reciter, ayah.surah.number, ayah.numberInSurah);
+      return res.redirect(302, audioUrl);
+    }
+    const data = await quranFetch(`/ayah/${number}/${encodeURIComponent(reciter.edition)}`);
     if (!data.audio) return res.status(404).json({ error: "Audio not found" });
     res.redirect(302, data.audio);
   } catch (error) { next(error); }
