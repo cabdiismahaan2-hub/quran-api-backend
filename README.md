@@ -74,3 +74,6 @@ No database is required for this API.
 ## Data source
 
 Quran text and audio metadata are requested from AlQuran Cloud API: `https://api.alquran.cloud/v1`. The upstream data provider remains the source of the Quran text and audio. Verify reciter editions and audio availability before production release.
+
+
+GitHub Actions runs the backend smoke tests on every push to `main` and can also be started manually from the Actions tab.
