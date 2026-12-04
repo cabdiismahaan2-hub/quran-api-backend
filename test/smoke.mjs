@@ -48,12 +48,44 @@ if (!versesJson.verses.every((ayah) => typeof ayah.audioUrl === "string" && ayah
   throw new Error("One or more ayah audio URLs are missing");
 }
 
-const yasserVerses = await (await request("/api/surahs/1/verses?reciter=ar.yasser")).json();
-if (yasserVerses.reciter !== "ar.yasser" || yasserVerses.verses?.length !== 7) {
-  throw new Error("Yasir Al-Dosari verse audio response failed");
-}
-if (!yasserVerses.verses.every((ayah) => ayah.audioUrl?.includes("/Quran-Audio/Data/4/1_"))) {
-  throw new Error("Yasir Al-Dosari audio URLs are not correctly mapped");
+// Verify the external Quran Project source IDs for all four added reciters.
+const quranProjectReciters = [
+  { edition: "ar.shatri", sourceId: 2, name: "Abu Bakr Al-Shatri" },
+  { edition: "ar.nasser", sourceId: 3, name: "Nasser Al-Qatami" },
+  { edition: "ar.yasser", sourceId: 4, name: "Yasir Al-Dosari" },
+  { edition: "ar.hani", sourceId: 5, name: "Hani Ar-Rifai" }
+];
+
+for (const reciter of quranProjectReciters) {
+  const verses = await (
+    await request(`/api/surahs/1/verses?reciter=${reciter.edition}`)
+  ).json();
+
+  if (verses.reciter !== reciter.edition || verses.verses?.length !== 7) {
+    throw new Error(`${reciter.name} verse audio response failed`);
+  }
+  if (
+    !verses.verses.every((ayah, index) =>
+      ayah.audioUrl ===
+      `https://the-quran-project.github.io/Quran-Audio/Data/${reciter.sourceId}/1_${index + 1}.mp3`
+    )
+  ) {
+    throw new Error(`${reciter.name} audio URLs are not correctly mapped`);
+  }
+
+  const chapterAudio = await (
+    await request(`/api/surahs/1/audio?reciter=${reciter.edition}`)
+  ).json();
+  if (
+    chapterAudio.reciter !== reciter.edition ||
+    chapterAudio.audioUrls?.length !== 7 ||
+    !chapterAudio.audioUrls.every((item, index) =>
+      item.url ===
+      `https://the-quran-project.github.io/Quran-Audio/Data/${reciter.sourceId}/1_${index + 1}.mp3`
+    )
+  ) {
+    throw new Error(`${reciter.name} full-surah audio queue failed`);
+  }
 }
 
 await request("/api/surahs/0", 400);
