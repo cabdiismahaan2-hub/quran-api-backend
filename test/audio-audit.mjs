@@ -12,6 +12,15 @@ if (!Array.isArray(reciters) || reciters.length !== 16) {
   throw new Error(`Expected 16 reciters, received ${reciters?.length ?? 0}`);
 }
 
+const catalogResponse = await fetch("https://api.alquran.cloud/v1/edition?format=audio&language=ar&type=versebyverse", { signal: timeout(25000) });
+const catalogPayload = catalogResponse.ok ? await catalogResponse.json() : null;
+const catalog = catalogPayload?.data ?? [];
+console.log("Matching upstream audio editions for currently missing reciters:");
+for (const term of ["abdulbasit", "sudais", "shuraim", "ajamy", "muhammadayoub"]) {
+  const matches = catalog.filter((item) => `${item.identifier} ${item.englishName} ${item.name}`.toLowerCase().includes(term));
+  console.log(`  ${term}: ${matches.map((item) => item.identifier).join(", ") || "no match"}`);
+}
+
 const results = [];
 for (const reciter of reciters) {
   let url = "";
