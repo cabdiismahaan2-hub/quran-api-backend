@@ -27,7 +27,7 @@ const RECITERS = [
   { edition: "ar.minshawimujawwad", name: "Mohamed Siddiq Al-Minshawi", provider: "alquran-cloud", style: "Mujawwad" },
   { edition: "ar.sudais", name: "Abdul Rahman Al-Sudais", provider: "everyayah", folder: "Abdurrahmaan_As-Sudais_192kbps", style: "Murattal" },
   { edition: "ar.shuraim", name: "Saud Al-Shuraim", provider: "everyayah", folder: "Saood_ash-Shuraym_128kbps", style: "Murattal" },
-  { edition: "ar.ajamy", name: "Ahmed Al-Ajmy", provider: "everyayah", folder: "Ahmed_ibn_Ali_al-Ajamy_128kbps", style: "Murattal" },
+  { edition: "ar.ajamy", audioEdition: "ar.ahmedajamy", name: "Ahmed Al-Ajmy", provider: "alquran-cloud", style: "Murattal" },
   { edition: "ar.hudhaify", name: "Ali Al-Hudhaify", provider: "alquran-cloud", style: "Murattal" },
   { edition: "ar.muhammadayoub", name: "Muhammad Ayyub", provider: "everyayah", folder: "Muhammad_Ayyoub_128kbps", style: "Murattal" },
   { edition: "ar.muhammadjibreel", name: "Muhammad Jibreel", provider: "alquran-cloud", style: "Murattal" }
@@ -193,7 +193,7 @@ app.get("/api/surahs/:number/verses", async (req, res, next) => {
         (reciter.provider === "quran-project" ? quranProjectAudioUrl(reciter, number, ayah.numberInSurah) : everyAyahAudioUrl(reciter, number, ayah.numberInSurah))
       ]));
     } else {
-      const audio = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter.edition)}`);
+      const audio = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter.audioEdition || reciter.edition)}`);
       audioByNumber = new Map(audio.ayahs.map((ayah) => [ayah.numberInSurah, ayah.audio]));
     }
     const verses = arabic.ayahs.map((ayah) => ({
