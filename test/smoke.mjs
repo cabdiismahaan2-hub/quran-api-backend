@@ -27,6 +27,11 @@ const recitersJson = await recitersResponse.json();
 if (recitersJson.default !== "ar.alafasy" || !recitersJson.reciters.some((r) => r.edition === "ar.alafasy")) {
   throw new Error("Default reciter configuration is incorrect");
 }
+for (const edition of ["ar.yasser", "ar.nasser", "ar.shatri", "ar.hani", "ar.sudais", "ar.shuraim"]) {
+  if (!recitersJson.reciters.some((r) => r.edition === edition)) {
+    throw new Error(`Missing approved reciter: ${edition}`);
+  }
+}
 
 const firstSurah = await (await request("/api/surahs/1")).json();
 if (firstSurah.surah?.number !== 1) throw new Error("Surah detail endpoint failed");
@@ -43,10 +48,18 @@ if (!versesJson.verses.every((ayah) => typeof ayah.audioUrl === "string" && ayah
   throw new Error("One or more ayah audio URLs are missing");
 }
 
+const yasserVerses = await (await request("/api/surahs/1/verses?reciter=ar.yasser")).json();
+if (yasserVerses.reciter !== "ar.yasser" || yasserVerses.verses?.length !== 7) {
+  throw new Error("Yasir Al-Dosari verse audio response failed");
+}
+if (!yasserVerses.verses.every((ayah) => ayah.audioUrl?.includes("/Quran-Audio/Data/4/1_"))) {
+  throw new Error("Yasir Al-Dosari audio URLs are not correctly mapped");
+}
+
 await request("/api/surahs/0", 400);
 await request("/api/surahs/115/verses", 400);
 await request("/api/surahs/1/verses?reciter=not-a-real-reciter", 400);
 await request("/api/ayah/0/audio", 400);
 await request("/not-a-real-route", 404);
 
-console.log("Backend smoke tests passed: health, 114 surahs, reciters, Arabic verses, audio URLs, and validation.");
+console.log("Backend smoke tests passed: health, 114 surahs, expanded reciters, Al-Fatiha Arabic/audio for Alafasy and Yasir, and validation.");
