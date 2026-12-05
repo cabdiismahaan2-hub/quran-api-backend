@@ -238,7 +238,7 @@ app.get("/api/surahs/:number/audio", async (req, res, next) => {
         url: reciter.provider === "quran-project" ? quranProjectAudioUrl(reciter, number, ayah.numberInSurah) : everyAyahAudioUrl(reciter, number, ayah.numberInSurah)
       }));
     } else {
-      const data = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter.edition)}`);
+      const data = await quranFetch(`/surah/${number}/${encodeURIComponent(reciter.audioEdition || reciter.edition)}`);
       audioUrls = data.ayahs.map((ayah) => ({
         ayahNumber: ayah.numberInSurah,
         url: ayah.audio
@@ -261,12 +261,14 @@ app.get("/api/ayah/:number/audio", async (req, res, next) => {
   const reciter = getReciter(req.query.reciter);
   if (!reciter) return res.status(400).json({ error: "Unsupported reciter edition" });
   try {
-    if (reciter.provider === "quran-project") {
+    if (reciter.provider === "quran-project" || reciter.provider === "everyayah") {
       const ayah = await quranFetch(`/ayah/${number}/quran-uthmani`);
-      const audioUrl = reciter.provider === "quran-project" ? quranProjectAudioUrl(reciter, ayah.surah.number, ayah.numberInSurah) : everyAyahAudioUrl(reciter, ayah.surah.number, ayah.numberInSurah);
+      const audioUrl = reciter.provider === "quran-project"
+        ? quranProjectAudioUrl(reciter, ayah.surah.number, ayah.numberInSurah)
+        : everyAyahAudioUrl(reciter, ayah.surah.number, ayah.numberInSurah);
       return res.redirect(302, audioUrl);
     }
-    const data = await quranFetch(`/ayah/${number}/${encodeURIComponent(reciter.edition)}`);
+    const data = await quranFetch(`/ayah/${number}/${encodeURIComponent(reciter.audioEdition || reciter.edition)}`);
     if (!data.audio) return res.status(404).json({ error: "Audio not found" });
     res.redirect(302, data.audio);
   } catch (error) { next(error); }
