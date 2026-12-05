@@ -48,6 +48,40 @@ if (!versesJson.verses.every((ayah) => typeof ayah.audioUrl === "string" && ayah
   throw new Error("One or more ayah audio URLs are missing");
 }
 
+// Verify the single-ayah redirect for a Quran Project reciter.
+const singleYasser = await fetch(`${base}/api/ayah/1/audio?reciter=ar.yasser`, { redirect: "manual" });
+if (singleYasser.status !== 302 || singleYasser.headers.get("location") !==
+  "https://the-quran-project.github.io/Quran-Audio/Data/4/1_1.mp3") {
+  throw new Error("Yasir Al-Dosari single-ayah audio redirect failed");
+}
+
+// Verify EveryAyah reciters use their own audio catalog for both chapter and single-ayah routes.
+const everyAyahReciters = [
+  { edition: "ar.abdulbasit", folder: "Abdul_Basit_Murattal_64kbps" },
+  { edition: "ar.sudais", folder: "Abdurrahmaan_As-Sudais_192kbps" },
+  { edition: "ar.shuraim", folder: "Saood_ash-Shuraym_128kbps" },
+  { edition: "ar.muhammadayoub", folder: "Muhammad_Ayyoub_128kbps" }
+];
+for (const reciter of everyAyahReciters) {
+  const chapter = await (await request(`/api/surahs/1/audio?reciter=${reciter.edition}`)).json();
+  if (chapter.audioUrls?.length !== 7 ||
+      chapter.audioUrls[0]?.url !== `https://everyayah.com/data/${reciter.folder}/001001.mp3`) {
+    throw new Error(`${reciter.edition} full-surah audio mapping failed`);
+  }
+  const single = await fetch(`${base}/api/ayah/1/audio?reciter=${reciter.edition}`, { redirect: "manual" });
+  if (single.status !== 302 || single.headers.get("location") !==
+      `https://everyayah.com/data/${reciter.folder}/001001.mp3`) {
+    throw new Error(`${reciter.edition} single-ayah audio redirect failed`);
+  }
+}
+
+// Verify Ahmed Al-Ajmy uses the configured AlQuran Cloud audio edition.
+const ajamyAudio = await (await request("/api/surahs/1/audio?reciter=ar.ajamy")).json();
+if (ajamyAudio.audioUrls?.length !== 7 ||
+    !ajamyAudio.audioUrls.every((item) => typeof item.url === "string" && item.url.startsWith("http"))) {
+  throw new Error("Ahmed Al-Ajmy audio edition mapping failed");
+}
+
 // Verify the external Quran Project source IDs for all four added reciters.
 const quranProjectReciters = [
   { edition: "ar.shatri", sourceId: 2, name: "Abu Bakr Al-Shatri" },
